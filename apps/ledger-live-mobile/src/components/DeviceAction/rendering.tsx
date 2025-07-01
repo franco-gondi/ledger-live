@@ -29,6 +29,8 @@ import {
   Log,
   Tag,
   Text,
+  Link,
+  Checkbox,
 } from "@ledgerhq/native-ui";
 import { DownloadMedium } from "@ledgerhq/native-ui/assets/icons";
 import { TokenCurrency } from "@ledgerhq/types-cryptoassets";
@@ -37,11 +39,11 @@ import type { DeviceModelInfo } from "@ledgerhq/types-live";
 import { ParamListBase, T } from "@react-navigation/native";
 import { StackNavigationProp } from "@react-navigation/stack";
 import BigNumber from "bignumber.js";
-import React, { useEffect, useState } from "react";
-import { TFunction } from "react-i18next";
+import React, { useCallback, useEffect, useState } from "react";
+import { TFunction, Trans } from "react-i18next";
 import { Image, Linking, Platform, ScrollView } from "react-native";
 import Config from "react-native-config";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import styled from "styled-components/native";
 import { TrackScreen, track } from "~/analytics";
 import { NavigatorName, ScreenName } from "~/const";
@@ -64,6 +66,9 @@ import ModalLock from "../ModalLock";
 import ProviderIcon from "../ProviderIcon";
 import { RootStackParamList } from "../RootNavigator/types/RootNavigator";
 import TermsFooter, { TermsProviders } from "../TermsFooter";
+import { DeviceDeprecationError } from "@ledgerhq/live-common/errors";
+import { SettingsActionTypes } from "~/actions/types";
+import { useFormatDate } from "~/hooks/useDateFormatter";
 
 export const Wrapper = styled(Flex).attrs({
   flex: 1,
@@ -127,6 +132,15 @@ const ConnectDeviceExtraContentWrapper = styled(Flex).attrs({
   mb: 8,
 })``;
 
+const CircleIcon = styled(Flex).attrs({
+  padding: 16,
+  borderRadius: 100,
+  backgroundColor: "neutral.c30",
+  alignItems: "center",
+  justifyContent: "center",
+  alignSelf: "center",
+})``;
+
 export type RawProps = {
   t: (key: string, options?: { [key: string]: string | number }) => string;
   colors?: Theme["colors"];
@@ -152,6 +166,289 @@ export function renderRequestQuitApp({
     </Wrapper>
   );
 }
+
+export const DeprecationClearSigningWarning = ({
+  onContinue,
+  deviceID,
+}: {
+  onContinue: () => void;
+  deviceID: DeviceModelId;
+}) => {
+  const openURL = useCallback((url: string) => {
+    Linking.openURL(url).catch(err => {
+      console.error("Failed to open URL:", err);
+    });
+  }, []);
+
+  return (
+    <Wrapper style={{ width: "100%" }}>
+      <Flex
+        alignItems="center"
+        flexDirection="column"
+        px={6}
+        style={{
+          width: "100%",
+        }}
+      >
+        <CircleIcon>
+          <Icons.WarningFill size="L" color="warning.c70" />
+        </CircleIcon>
+
+        <Text fontWeight="semiBold" textAlign="center" fontSize={24} mt={6}>
+          <Trans
+            i18nKey="DeviceDeprecation.warning.title"
+            values={{
+              device: getDeviceModel(deviceID).productName,
+            }}
+          />
+        </Text>
+
+        <Text
+          color="opacityDefault.c70"
+          textAlign="center"
+          fontWeight="medium"
+          fontSize={14}
+          mt={4}
+        >
+          <Trans i18nKey="DeviceDeprecation.warning.subtitle" />
+        </Text>
+
+        <Button
+          type="main"
+          size="large"
+          mt={8}
+          style={{ width: "100%" }}
+          alignSelf="stretch"
+          onPress={() => openURL("https://shop.ledger.com/pages/ledger-nano-s-upgrade-program")}
+          testID="update-button"
+        >
+          <Trans i18nKey="DeviceDeprecation.update" />
+        </Button>
+        <Button
+          mt={4}
+          type="shade"
+          size="large"
+          outline
+          alignSelf="stretch"
+          onPress={onContinue}
+          testID="continue-button"
+        >
+          <Trans i18nKey="DeviceDeprecation.warning.continue" />
+        </Button>
+        <Link
+          onPress={() => openURL("https://support.ledger.com/article/Ledger-Nano-S-Limitations")}
+          testID="learn-more-link"
+          style={{
+            marginTop: 10,
+          }}
+        >
+          <Text
+            style={{
+              marginTop: 24, // équivaut à mt={4}
+              color: "#999999", // remplace par ton vrai code couleur du thème si possible
+              textAlign: "center",
+              fontSize: 14,
+            }}
+          >
+            <Trans i18nKey="DeviceDeprecation.learnMore" />
+          </Text>
+        </Link>
+      </Flex>
+    </Wrapper>
+  );
+};
+
+export const DeprecationWarning = ({
+  coinName,
+  date,
+  deviceID,
+  onContinue,
+}: {
+  coinName: string;
+  date: string;
+  deviceID: DeviceModelId;
+  onContinue: () => void;
+}) => {
+  const dispatch = useDispatch();
+  const [isChecked, setIsChecked] = useState(false);
+  const formatDate = useFormatDate();
+
+  const toggleCheck = useCallback(() => {
+    setIsChecked(prev => !prev);
+  }, []);
+  const handleContinue = useCallback(() => {
+    if (isChecked) {
+      dispatch({
+        type: SettingsActionTypes.DEPRECATION_DO_NOT_REMIND,
+        payload: coinName,
+      });
+    }
+    onContinue();
+  }, [isChecked, coinName, dispatch, onContinue]);
+
+  const openURL = useCallback((url: string) => {
+    Linking.openURL(url).catch(err => {
+      console.error("Failed to open URL:", err);
+    });
+  }, []);
+
+  return (
+    <Wrapper style={{ width: "100%" }}>
+      <Flex
+        alignItems="center"
+        flexDirection="column"
+        px={6}
+        style={{
+          width: "100%",
+        }}
+      >
+        <CircleIcon>
+          <Icons.InformationFill size="L" color="primary.c80" />
+        </CircleIcon>
+
+        <Text fontWeight="semiBold" textAlign="center" fontSize={24} mt={6}>
+          <Trans
+            i18nKey="DeviceDeprecation.info.title"
+            values={{
+              date: formatDate(new Date(date)),
+              coinName: coinName.charAt(0).toUpperCase() + coinName.slice(1),
+              device: getDeviceModel(deviceID).productName,
+            }}
+          />
+        </Text>
+
+        <Text
+          color="opacityDefault.c70"
+          textAlign="center"
+          fontWeight="medium"
+          fontSize={14}
+          mt={4}
+        >
+          <Trans i18nKey="DeviceDeprecation.info.subtitle" />
+        </Text>
+
+        <Button
+          type="main"
+          size="large"
+          mt={8}
+          style={{ width: "100%" }}
+          alignSelf="stretch"
+          onPress={() => openURL("https://shop.ledger.com/pages/ledger-nano-s-upgrade-program")}
+          data-testid="update-button"
+        >
+          <Trans i18nKey="DeviceDeprecation.update" />
+        </Button>
+
+        <Button
+          mt={4}
+          type="shade"
+          size="large"
+          outline
+          alignSelf="stretch"
+          onPress={handleContinue}
+          testID="continue-button"
+        >
+          <Trans i18nKey="DeviceDeprecation.continue" />
+        </Button>
+
+        <Link
+          onPress={() => openURL("https://support.ledger.com/article/Ledger-Nano-S-Limitations")}
+          testID="learn-more-link"
+          style={{
+            marginTop: 10,
+          }}
+        >
+          <Text
+            style={{
+              marginTop: 24, // équivaut à mt={4}
+              color: "#999999", // remplace par ton vrai code couleur du thème si possible
+              textAlign: "center",
+              fontSize: 14,
+            }}
+          >
+            <Trans i18nKey="DeviceDeprecation.learnMore" />
+          </Text>
+        </Link>
+        <Flex backgroundColor="neutral.c30" p={5} mt={5} borderRadius={5} alignSelf="stretch">
+          <Checkbox
+            checked={isChecked}
+            onChange={toggleCheck}
+            label={<Trans i18nKey="DeviceDeprecation.info.reminder" />}
+          />
+        </Flex>
+      </Flex>
+    </Wrapper>
+  );
+};
+
+export const DeprecationDeviceError = ({ deviceID }: { deviceID: DeviceModelId }) => {
+  const openURL = useCallback((url: string) => {
+    Linking.openURL(url).catch(err => {
+      console.error("Failed to open URL:", err);
+    });
+  }, []);
+
+  return (
+    <Wrapper style={{ width: "100%" }}>
+      <Flex
+        alignItems="center"
+        flexDirection="column"
+        px={6}
+        style={{
+          width: "100%",
+        }}
+      >
+        <CircleIcon>
+          <IconsLegacy.CircledCrossSolidMedium size={40} color="error.c60" />
+        </CircleIcon>
+        <Text fontWeight="semiBold" textAlign="center" fontSize={24} mt={6}>
+          <Trans
+            i18nKey={`DeviceDeprecation.error.title`}
+            values={{ device: getDeviceModel(deviceID).productName }}
+          />
+        </Text>
+        <Text
+          color="opacityDefault.c70"
+          textAlign="center"
+          fontWeight="medium"
+          fontSize={14}
+          mt={4}
+        >
+          <Trans i18nKey={`DeviceDeprecation.error.subtitle`} />
+        </Text>
+        <Button
+          type="main"
+          size="large"
+          mt={8}
+          style={{ width: "100%" }}
+          alignSelf="stretch"
+          onPress={() => openURL("https://shop.ledger.com/pages/ledger-nano-s-upgrade-program")}
+          data-testid="update-button"
+        >
+          <Trans i18nKey={`DeviceDeprecation.update`} />
+        </Button>
+        <Link
+          onPress={() => openURL("https://support.ledger.com/article/Ledger-Nano-S-Limitations")}
+          testID="learn-more-link"
+          style={{
+            marginTop: 10,
+          }}
+        >
+          <Text
+            style={{
+              marginTop: 24, // équivaut à mt={4}
+              color: "#999999", // remplace par ton vrai code couleur du thème si possible
+              textAlign: "center",
+              fontSize: 14,
+            }}
+          >
+            <Trans i18nKey="DeviceDeprecation.learnMore" />
+          </Text>
+        </Link>
+      </Flex>
+    </Wrapper>
+  );
+};
 
 export function renderRequiresAppInstallation({
   t,
@@ -661,12 +958,18 @@ export function renderError({
   if (error instanceof LockedDeviceError) {
     return renderLockedDeviceError({ t, onRetry, device });
   }
-
   // TODO Once we have the aligned Error renderings, the CTA list should be determined
   // by the error class, not patched like here.
   let showRetryIfAvailable = true;
   if (error instanceof PeerRemovedPairing) {
     showRetryIfAvailable = false;
+  }
+  if (error instanceof DeviceDeprecationError) {
+    const castDeviceModelId =
+      error.modelId.toString() === "flex"
+        ? DeviceModelId.europa
+        : (error.modelId.toString() as DeviceModelId);
+    return <DeprecationDeviceError deviceID={castDeviceModelId} />;
   }
 
   return (

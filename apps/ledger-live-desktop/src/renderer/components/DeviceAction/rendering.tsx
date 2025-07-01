@@ -1,4 +1,4 @@
-import React, { Fragment, useCallback, useContext, useEffect } from "react";
+import React, { Fragment, useCallback, useContext, useEffect, useState } from "react";
 import { BigNumber } from "bignumber.js";
 import { TFunction } from "i18next";
 import { Trans, useTranslation } from "react-i18next";
@@ -18,7 +18,9 @@ import {
   WrongDeviceForAccount,
   DisconnectedDevice,
 } from "@ledgerhq/errors";
+import CheckBox from "~/renderer/components/CheckBox";
 import {
+  DeviceDeprecationError,
   DeviceNotOnboarded,
   NoSuchAppOnProvider,
   TransactionRefusedOnDevice,
@@ -52,8 +54,10 @@ import { DrawerFooter } from "~/renderer/screens/exchange/Swap2/Form/DrawerFoote
 import {
   Button as ButtonV3,
   Flex,
+  Icons,
   IconsLegacy,
   InfiniteLoader,
+  Link,
   ProgressLoader,
   Text,
   Theme,
@@ -74,6 +78,9 @@ import NoSuchAppOnProviderErrorComponent from "./NoSuchAppOnProviderErrorCompone
 import Image from "~/renderer/components/Image";
 import Nano from "~/renderer/images/nanoS.v4.svg";
 import { isDisconnectedWhileSendingApduError } from "@ledgerhq/live-dmk-desktop";
+import { rgba } from "~/renderer/styles/helpers";
+import { deprecateWarningReminder } from "~/renderer/actions/settings";
+import { useCalendarFormatted } from "~/renderer/hooks/useDateFormatter";
 
 export const AnimationWrapper = styled.div`
   width: 600px;
@@ -275,6 +282,19 @@ const EllipsesTextStyled = styled(Text)`
 const ButtonFooter = styled(Footer)`
   width: 100%;
   margin-top: 46px;
+`;
+
+const CircleIcon = styled.div`
+  padding: 16px;
+  border-radius: 100px;
+  background-color: ${p => rgba(p.theme.colors.palette.primary.c80, 0.1)};
+  align-items: center;
+  gap: 10px;
+  display: flex;
+  align-self: center;
+  justify-content: center;
+  width: fit-content;
+  height: fit-content;
 `;
 
 // these are not components because we want reconciliation to not remount the sub elements
@@ -785,6 +805,7 @@ export const renderError = ({
   learnMoreTextKey,
   Icon,
   stretch,
+  isSwap,
 }: {
   error: Error | ErrorConstructor;
   t: TFunction;
@@ -805,7 +826,9 @@ export const renderError = ({
   inlineRetry?: boolean;
   withDescription?: boolean;
   stretch?: boolean;
+  passWarning?: (() => void) | null | undefined;
   Icon?: (props: { color?: string | undefined; size?: number | undefined }) => JSX.Element;
+  isSwap?: boolean;
 }) => {
   let tmpError = error;
   // Redirects from renderError and not from DeviceActionDefaultRendering because renderError
@@ -820,6 +843,12 @@ export const renderError = ({
     if (tmpError.title === "userRefused") {
       tmpError = new TransactionRefusedOnDevice();
     }
+  } else if (error instanceof DeviceDeprecationError) {
+    const castDeviceModelId =
+      error.modelId.toString() === "flex"
+        ? DeviceModelId.europa
+        : (error.modelId.toString() as DeviceModelId);
+    return <DeprecationDeviceError isSwap={isSwap} deviceId={castDeviceModelId} />;
   } else if (tmpError instanceof NoSuchAppOnProvider) {
     return (
       <NoSuchAppOnProviderErrorComponent
@@ -912,15 +941,18 @@ export const renderError = ({
 export const renderInWrongAppForAccount = ({
   t,
   onRetry,
+  passWarning,
 }: {
   t: TFunction;
   onRetry?: (() => void) | null | undefined;
+  passWarning?: (() => void) | null | undefined;
 }) =>
   renderError({
     t,
     error: new WrongDeviceForAccount(""),
     withExportLogs: true,
     onRetry,
+    passWarning,
     stretch: true,
   });
 
@@ -958,6 +990,289 @@ export const renderConnectYourDevice = ({
     </Footer>
   </Wrapper>
 );
+
+export const DeprecationClearSigningWarning = ({
+  onContinue,
+  deviceId,
+  isSwap = false,
+}: {
+  onContinue: () => void;
+  deviceId: DeviceModelId;
+  isSwap?: boolean;
+}) => {
+  return (
+    <Box
+      flow={6}
+      mx={20}
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        ...(isSwap ? { height: "100%" } : {}),
+      }}
+    >
+      <Box
+        flow={3}
+        style={{
+          width: "100%",
+        }}
+      >
+        <CircleIcon>
+          <Icons.WarningFill size="L" color="palette.warning.c70" />
+        </CircleIcon>
+        <Text fontWeight="600" textAlign="center" fontSize={24}>
+          <Trans
+            i18nKey={`DeviceDeprecation.warning.title`}
+            values={{
+              device: getDeviceModel(deviceId).productName,
+            }}
+          />
+        </Text>
+        <Text color="palette.text.shade60" textAlign="center" fontWeight="500" fontSize={14}>
+          <Trans i18nKey={`DeviceDeprecation.warning.subtitle`} />
+        </Text>
+      </Box>
+      <Box
+        flow={4}
+        style={{
+          width: "100%",
+        }}
+      >
+        <ButtonV3
+          variant="main"
+          size="large"
+          onClick={(e: { preventDefault: () => void }) => {
+            e.preventDefault();
+            openURL("https://shop.ledger.com/pages/ledger-nano-s-upgrade-program");
+          }}
+        >
+          <Trans i18nKey={`DeviceDeprecation.update`} />
+        </ButtonV3>
+        <ButtonV3
+          size="large"
+          variant="shade"
+          onClick={() => {
+            onContinue();
+          }}
+        >
+          <Trans i18nKey={`DeviceDeprecation.warning.continue`} />
+        </ButtonV3>
+        <Link
+          href="https://support.ledger.com/article/Ledger-Nano-S-Limitations"
+          color="palette.text.shade60"
+          onClick={e => {
+            e.preventDefault();
+            openURL("https://support.ledger.com/article/Ledger-Nano-S-Limitations");
+          }}
+        >
+          <Trans i18nKey={`DeviceDeprecation.learnMore`} />
+        </Link>
+      </Box>
+    </Box>
+  );
+};
+
+export const DeprecationWarning = ({
+  coinName,
+  date,
+  onContinue,
+  deviceId,
+  isSwap = false,
+}: {
+  coinName: string;
+  date: string;
+  onContinue: () => void;
+  deviceId: DeviceModelId;
+  isSwap?: boolean;
+}) => {
+  const dispatch = useDispatch();
+  const [isChecked, setIsChecked] = useState(false);
+  const dateFormatted = useCalendarFormatted(new Date(date));
+  const toggleCheck = useCallback(() => {
+    setIsChecked(prev => !prev);
+  }, []);
+
+  const handleContinue = () => {
+    if (isChecked) {
+      dispatch(deprecateWarningReminder(coinName));
+    }
+    onContinue();
+  };
+
+  return (
+    <Box
+      flow={6}
+      mx={20}
+      alignSelf="center"
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        ...(isSwap ? { height: "100%" } : {}),
+      }}
+    >
+      <Box
+        flow={3}
+        style={{
+          width: "100%",
+        }}
+      >
+        <CircleIcon>
+          <Icons.InformationFill size="L" color="primary.c80" />
+        </CircleIcon>
+        <Text
+          fontWeight="600"
+          textAlign="center"
+          fontSize={24}
+          data-testid="warning-deprecation-title"
+        >
+          <Trans
+            i18nKey={`DeviceDeprecation.info.title`}
+            values={{
+              device: getDeviceModel(deviceId).productName,
+              date: dateFormatted,
+              coinName: coinName.charAt(0).toUpperCase() + coinName.slice(1),
+            }}
+          />
+        </Text>
+        <Text color="palette.text.shade60" textAlign="center" fontWeight="500" fontSize={14}>
+          <Trans i18nKey={`DeviceDeprecation.info.subtitle`} />
+        </Text>
+      </Box>
+      <Box
+        flow={4}
+        style={{
+          width: "100%",
+        }}
+      >
+        <ButtonV3
+          variant="main"
+          size="large"
+          onClick={(e: { preventDefault: () => void }) => {
+            e.preventDefault();
+            openURL("https://shop.ledger.com/pages/ledger-nano-s-upgrade-program");
+          }}
+        >
+          <Trans i18nKey={`DeviceDeprecation.update`} />
+        </ButtonV3>
+
+        <ButtonV3
+          size="large"
+          variant="shade"
+          onClick={handleContinue}
+          data-testid="warning-deprecation-continue"
+        >
+          <Trans i18nKey={`DeviceDeprecation.continue`} />
+        </ButtonV3>
+        <Link
+          href="https://support.ledger.com/article/Ledger-Nano-S-Limitations"
+          color="palette.text.shade60"
+          onClick={e => {
+            e.preventDefault();
+            openURL("https://support.ledger.com/article/Ledger-Nano-S-Limitations");
+          }}
+        >
+          <Trans i18nKey={`DeviceDeprecation.learnMore`} />
+        </Link>
+        <Box
+          horizontal
+          alignItems="flex-start"
+          onClick={toggleCheck}
+          style={{
+            flex: 1,
+            cursor: "pointer",
+          }}
+        >
+          <CheckBox isChecked={isChecked} data-testid="dismiss-disclaimer" />
+          <Text
+            ff="Inter|SemiBold"
+            fontSize={4}
+            style={{
+              marginLeft: 8,
+              overflowWrap: "break-word",
+              flex: 1,
+            }}
+          >
+            <Trans i18nKey={`DeviceDeprecation.info.reminder`} />
+          </Text>
+        </Box>
+      </Box>
+    </Box>
+  );
+};
+
+export const DeprecationDeviceError = ({
+  isSwap = false,
+  deviceId,
+}: {
+  isSwap?: boolean;
+  deviceId: DeviceModelId;
+}) => {
+  return (
+    <Box
+      flow={6}
+      mx={20}
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        ...(isSwap ? { height: "100%" } : {}),
+      }}
+    >
+      <Box
+        flow={3}
+        style={{
+          width: "100%",
+        }}
+      >
+        <CircleIcon>
+          <IconsLegacy.CircledCrossSolidMedium size={40} color="error.c60" />
+        </CircleIcon>
+        <Text fontWeight="600" textAlign="center" fontSize={24}>
+          <Trans
+            i18nKey={`DeviceDeprecation.error.title`}
+            values={{
+              device: getDeviceModel(deviceId).productName,
+            }}
+          />
+        </Text>
+        <Text color="palette.text.shade60" textAlign="center" fontWeight="500" fontSize={14}>
+          <Trans i18nKey={`DeviceDeprecation.error.subtitle`} />
+        </Text>
+      </Box>
+      <Box
+        flow={4}
+        style={{
+          width: "100%",
+        }}
+      >
+        <ButtonV3
+          variant="main"
+          size="large"
+          onClick={e => {
+            e.preventDefault();
+            openURL("https://shop.ledger.com/pages/ledger-nano-s-upgrade-program");
+          }}
+        >
+          <Trans i18nKey={`DeviceDeprecation.update`} />
+        </ButtonV3>
+        <Link
+          href="https://support.ledger.com/article/Ledger-Nano-S-Limitations"
+          color="palette.text.shade60"
+          onClick={e => {
+            e.preventDefault();
+            openURL("https://support.ledger.com/article/Ledger-Nano-S-Limitations");
+          }}
+        >
+          <Trans i18nKey={`DeviceDeprecation.learnMore`} />
+        </Link>
+      </Box>
+    </Box>
+  );
+};
 
 const OpenSwapBtn = () => {
   const { setDrawer } = useContext(context);
