@@ -1,5 +1,5 @@
 import {
-  AlpacaApi,
+  Api,
   Block,
   BlockInfo,
   Cursor,
@@ -18,16 +18,19 @@ import {
   craftTransaction,
   estimateFees,
   getBalance,
+  getTransactionStatus,
   lastBlock,
   listOperations,
+  STELLAR_BURN_ADDRESS,
 } from "../logic";
 import { ListOperationsOptions } from "../logic/listOperations";
-import { StellarMemo } from "../types";
+import { StellarBurnAddressError, StellarMemo } from "../types";
 import { LedgerAPI4xx } from "@ledgerhq/errors";
 import { log } from "@ledgerhq/logs";
 import { xdr } from "@stellar/stellar-sdk";
-
-export function createApi(config: StellarConfig): AlpacaApi<StellarMemo> {
+import { fetchSequence } from "../network";
+import { getEnv } from "@ledgerhq/live-env";
+export function createApi(config: StellarConfig): Api<StellarMemo> {
   coinConfig.setCoinConfig(() => ({ ...config, status: { type: "active" } }));
 
   return {
@@ -57,7 +60,7 @@ async function craft(
   transactionIntent: TransactionIntent<StellarMemo>,
   customFees?: FeeEstimation,
 ): Promise<string> {
-  const fees = customFees?.value ?? (await estimateFees());
+  const fees = customFees?.value ?? (await estimateFees(transactionIntent.sender));
 
   // NOTE: check how many memos, throw if more than one?
   // if (transactionIntent.memos && transactionIntent.memos.length > 1) {
@@ -65,7 +68,6 @@ async function craft(
   // }
   const memo = "memo" in transactionIntent ? transactionIntent.memo : undefined;
   const hasMemoValue = memo && memo.type !== "NO_MEMO";
-
   const tx = await craftTransaction(
     { address: transactionIntent.sender },
     {
@@ -96,16 +98,25 @@ function compose(tx: string, signature: string, pubkey?: string): string {
   return combine(envelopeFromAnyXDR(tx, "base64"), signature, pubkey);
 }
 
-async function estimate(): Promise<FeeEstimation> {
-  const value = await estimateFees();
+async function estimate(transactionIntent: TransactionIntent): Promise<FeeEstimation> {
+  const value = transactionIntent?.fees
+    ? BigInt(transactionIntent?.fees.toString())
+    : await estimateFees(transactionIntent.sender);
   return { value };
 }
 
-async function operations(
-  address: string,
-  { minHeight }: Pagination,
-): Promise<[Operation[], string]> {
-  return operationsFromHeight(address, minHeight);
+async function operations(address: string, pagination: Pagination): Promise<[Operation[], string]> {
+  const minHeight = pagination.minHeight as number | undefined;
+  const lastPagingToken = pagination.lastPagingToken as string | undefined;
+  if (minHeight) {
+    return operationsFromHeight(address, minHeight);
+  }
+  const isInitSync = lastPagingToken === "";
+  // FIXME: why bother creating limit and pagingToken here, something is off?!
+  const newPagination = isInitSync
+    ? { limit: getEnv("API_STELLAR_HORIZON_INITIAL_FETCH_MAX_OPERATIONS"), minHeight: 0 }
+    : { pagingToken: lastPagingToken, minHeight: 0 };
+  return operationsFromHeight(address, newPagination.minHeight);
 }
 
 type PaginationState = {
