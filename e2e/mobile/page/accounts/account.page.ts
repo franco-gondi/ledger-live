@@ -18,6 +18,7 @@ export default class AccountPage {
   receiveButtonId = "account-quick-action-button-receive";
   sendButtonId = "account-quick-action-button-send";
   swapButtonId = "account-quick-action-button-swap";
+  buyButtonId = "account-quick-action-button-buy";
 
   accountGraph = (accountId: string) => getElementById(this.accountGraphId(accountId));
   accountBalance = (accountId: string) => getElementById(`account-balance-${accountId}`);
@@ -147,6 +148,12 @@ export default class AccountPage {
   async tapSwap() {
     await scrollToId(this.swapButtonId, this.accountScreenScrollView);
     await tapById(this.swapButtonId);
+  }
+
+  @Step("Tap on buy button")
+  async tapBuy() {
+    await scrollToId(this.buyButtonId, this.accountScreenScrollView);
+    await tapById(this.buyButtonId);
   }
 
   @Step("Navigate to token in account")

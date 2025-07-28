@@ -15,7 +15,6 @@ export default class CommonPage {
   accountItemId = "account-item-";
   accountItemNameRegExp = new RegExp(`${this.accountItemId}.*-name`);
   deviceRowRegex = /device-item-.*/;
-  parentCurrencyIcon = "parent-currency-icon";
 
   searchBar = () => getElementById(this.searchBarId);
   closeButton = () => getElementById("NavigationHeaderCloseButton");
