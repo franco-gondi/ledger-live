@@ -112,7 +112,11 @@ export function ModalHeader({
         </Flex>
       )}
       {subtitle && <StyledSubtitle textAlign={"center"}>{subtitle}</StyledSubtitle>}
-      {title && <StyledTitle textAlign={"center"}>{title}</StyledTitle>}
+      {title && (
+        <StyledTitle textAlign={"center"} testID="modal-title">
+          {title}
+        </StyledTitle>
+      )}
       {description && (
         <Text variant={"body"} color={"neutral.c70"} textAlign={"center"} mt={6}>
           {description}
