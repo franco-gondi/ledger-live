@@ -1,3 +1,4 @@
+/* eslint-disable no-console */
 import { Observable } from "rxjs";
 import { BigNumber } from "bignumber.js";
 import { FeeNotLoaded } from "@ledgerhq/errors";
@@ -29,7 +30,7 @@ export const buildSignOperation =
           throw new FeeNotLoaded();
         }
 
-        // Ensure amount is filled when useAllAmount
+        // Ensure amount is filled when uxseAllAmount
         const transactionToSign = {
           ...transaction,
           amount: calculateAmount({
@@ -47,6 +48,8 @@ export const buildSignOperation =
           });
         const currency = getCryptoCurrencyById(account.currency.id);
         const payloadString = Buffer.from(payload).toString("hex");
+        console.log("unsigned:", unsigned);
+
         const metadata = await polkadotAPI.shortenMetadata(payloadString, currency);
         const r = await signerContext(deviceId, signer =>
           signer.sign(account.freshAddressPath, payload, metadata),

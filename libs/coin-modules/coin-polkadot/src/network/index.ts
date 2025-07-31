@@ -115,7 +115,7 @@ const metadataHash = async (currency?: CryptoCurrency): Promise<string> => {
     method: "POST",
     url: coinConfig.getCoinConfig(currency).metadataHash.url,
     data: {
-      id: "dot",
+      id: "dot-hub",
     },
   });
   return res.data.metadataHash;
@@ -127,7 +127,7 @@ const shortenMetadata = async (transaction: string, currency?: CryptoCurrency): 
     url: coinConfig.getCoinConfig(currency).metadataShortener.url,
     data: {
       chain: {
-        id: "dot",
+        id: "dot-hub",
       },
       txBlob: transaction,
     },

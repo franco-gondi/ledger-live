@@ -7,7 +7,6 @@ import type {
 } from "@ledgerhq/coin-framework/api/index";
 import coinConfig, { type PolkadotConfig } from "../config";
 import {
-  broadcast,
   craftEstimationTransaction,
   craftTransaction,
   defaultExtrinsicArg,
@@ -17,6 +16,8 @@ import {
   listOperations,
 } from "../logic";
 import { PolkadotAsset } from "../types";
+
+const broadcast = (tx: string): Promise<string> => broadcast(tx);
 
 export function createApi(config: PolkadotConfig): AlpacaApi<PolkadotAsset> {
   coinConfig.setCoinConfig(() => ({ ...config, status: { type: "active" } }));
