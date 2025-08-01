@@ -1,6 +1,6 @@
 import {
-  getAccount,
   getAccountBalances,
+  getAllBalancesCached,
   getOperations,
   paymentInfo,
   createTransaction,
@@ -8,8 +8,8 @@ import {
 } from "./sdk";
 
 export {
-  getAccount,
   getAccountBalances,
+  getAllBalancesCached,
   getOperations,
   paymentInfo,
   createTransaction,
@@ -17,8 +17,8 @@ export {
 };
 
 export default {
-  getAccount,
   getAccountBalances,
+  getAllBalancesCached,
   getOperations,
   paymentInfo,
   createTransaction,

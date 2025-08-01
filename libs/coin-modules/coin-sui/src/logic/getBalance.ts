@@ -1,12 +1,11 @@
-import { getAccount } from "../network";
+import { getAllBalancesCached } from "../network";
 import { Balance } from "@ledgerhq/coin-framework/api/types";
+import { toSuiAsset } from "../network/sdk";
 
 export async function getBalance(address: string): Promise<Balance[]> {
-  const { balance } = await getAccount(address);
-  return [
-    {
-      value: BigInt(balance.toString()),
-      asset: { type: "native" },
-    },
-  ];
+  const balances = await getAllBalancesCached(address);
+  return balances.map(({ coinType, totalBalance }) => ({
+    value: BigInt(totalBalance),
+    asset: toSuiAsset(coinType),
+  }));
 }
