@@ -36,6 +36,7 @@ import { INITIAL_STATE as MARKET_INITIAL_STATE } from "~/reducers/market";
 import { INITIAL_STATE as WALLETSYNC_INITIAL_STATE } from "~/reducers/walletSync";
 import { INITIAL_STATE as TOASTS_INITIAL_STATE } from "~/reducers/toast";
 import { INITIAL_STATE as MODULAR_DRAWER_INITIAL_STATE } from "~/reducers/modularDrawer";
+import { INITIAL_STATE as AUTH_INITIAL_STATE } from "~/reducers/auth";
 
 import { initialState as WALLET_INITIAL_STATE } from "@ledgerhq/live-wallet/store";
 import QueuedDrawersContextProvider from "LLM/components/QueuedDrawer/QueuedDrawersContextProvider";
@@ -66,6 +67,7 @@ const initialState: State = {
   largeMover: LARGE_MOVER_INITIAL_STATE,
   toasts: TOASTS_INITIAL_STATE,
   modularDrawer: MODULAR_DRAWER_INITIAL_STATE,
+  auth: AUTH_INITIAL_STATE,
 };
 
 type ExtraOptions = RenderOptions & {
