@@ -252,6 +252,37 @@ jobs:
           role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID_PROD }}:role/${{ secrets.AWS_CACHE_ROLE_NAME }}
           aws-region: ${{ secrets.AWS_CACHE_REGION }}
 
+      - name: Setup iOS timing cache
+        timeout-minutes: 5
+        uses: tespkg/actions-cache/restore@v1
+        with:
+          path: e2e/mobile/artifacts/e2e-test-results-ios.json
+          key: "${{ needs.determine-builds.outputs.ios_timing_cache_key }}"
+          accessKey: ${{ env.AWS_ACCESS_KEY_ID }}
+          secretKey: ${{ env.AWS_SECRET_ACCESS_KEY }}
+          sessionToken: ${{ env.AWS_SESSION_TOKEN }}
+          bucket: ${{ env.cache-bucket }}
+          region: ${{ secrets.AWS_CACHE_REGION }}
+          use-fallback: false
+          restore-keys: |
+            ios-e2e-timing-
+
+      - name: Generate timing-based shards
+        id: timing-shards
+        uses: LedgerHQ/ledger-live/tools/actions/composites/generate-timing-shards@refactoring/QAA-648-timing-based-sharding
+        with:
+          test_filter: ${{ needs.determine-builds.outputs.test_files_for_sharding || inputs.test_filter || '' }}
+          test_directory: e2e/mobile
+          platform: ios
+          shard_index: ${{ matrix.shard }}
+          shard_total: ${{ matrix.total }}
+
+      - name: Set shard test files environment variable
+        run: |
+          echo "SHARD_TEST_FILES<<EOF" >> $GITHUB_ENV
+          echo "${{ steps.timing-shards.outputs.shard_test_files }}" >> $GITHUB_ENV
+          echo "EOF" >> $GITHUB_ENV
+
       - name: Boot iOS Simulator in Background
         run: |
           (
@@ -381,7 +412,7 @@ jobs:
             --e2e \
             $([[ "$PRODUCTION" == "true" ]] && printf %s '--production') \
             --shard ${{ matrix.shard }}/${{ matrix.total }} \
-            ${INPUTS_TEST_FILTER:+--filter} "${{ inputs.test_filter }}" \
+            $SHARD_TEST_FILES \
             --outputFile=artifacts/e2e-test-results-ios-shard-${{ matrix.shard }}.json
         env:
           SEED: ${{ secrets.SEED_QAA_B2C }}
@@ -401,6 +432,13 @@ jobs:
         with:
           name: ios-test-artifacts-${{ matrix.shard }}
           path: e2e/mobile/artifacts
+
+      - name: Setup iOS Shard timing artifacts
+        if: (!cancelled() || steps.run-ios.outcome == 'cancelled')
+        uses: actions/upload-artifact@v4
+        with:
+          path: e2e/mobile/artifacts/e2e-test-results-ios-shard-${{ matrix.shard }}-*.json
+          name: "${{ needs.determine-builds.outputs.ios_timing_cache_key }}-${{ matrix.shard }}"
 
       - name: Set job output based on detox result
         id: set-output
@@ -458,6 +496,45 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID_PROD }}:role/${{ secrets.AWS_CACHE_ROLE_NAME }}
           aws-region: ${{ secrets.AWS_CACHE_REGION }}
+
+      - name: Setup Android timing cache
+        timeout-minutes: 5
+        uses: tespkg/actions-cache/restore@v1
+        with:
+          path: e2e/mobile/artifacts/e2e-test-results-android.json
+          key: "${{ needs.determine-builds.outputs.android_timing_cache_key }}"
+          accessKey: ${{ env.AWS_ACCESS_KEY_ID }}
+          secretKey: ${{ env.AWS_SECRET_ACCESS_KEY }}
+          sessionToken: ${{ env.AWS_SESSION_TOKEN }}
+          bucket: ${{ env.cache-bucket }}
+          region: ${{ secrets.AWS_CACHE_REGION }}
+          use-fallback: false
+          restore-keys: |
+            android-e2e-timing-
+
+      - name: Generate timing-based shards
+        id: timing-shards
+        uses: LedgerHQ/ledger-live/tools/actions/composites/generate-timing-shards@refactoring/QAA-648-timing-based-sharding
+        with:
+          test_filter: ${{ needs.determine-builds.outputs.test_files_for_sharding || inputs.test_filter || '' }}
+          test_directory: e2e/mobile
+          platform: android
+          shard_index: ${{ matrix.shard }}
+          shard_total: ${{ matrix.total }}
+
+      - name: Set shard test files environment variable
+        run: |
+          echo "SHARD_TEST_FILES<<EOF" >> $GITHUB_ENV
+          echo "${{ steps.timing-shards.outputs.shard_test_files }}" >> $GITHUB_ENV
+          echo "EOF" >> $GITHUB_ENV
+
+#      - name: Get test files for this shard
+#        id: shard
+#        run: |
+#          SHARD_TEST_FILES=$(node apps/ledger-live-mobile/scripts/shard-tests.mjs "${{ needs.generate-shards-matrix.outputs.test_files_for_sharding || inputs.test_filter || '' }}" android e2e/mobile ${{ matrix.shard }} ${{ matrix.total }})
+#          echo "SHARD_TEST_FILES<<EOF" >> $GITHUB_ENV
+#          echo "$SHARD_TEST_FILES" >> $GITHUB_ENV
+#          echo "EOF" >> $GITHUB_ENV
 
       - name: setup JDK 17
         uses: actions/setup-java@v3
@@ -566,22 +643,27 @@ jobs:
         env:
           PRODUCTION: ${{ inputs.production_firebase }}
 
-      - name: Download android emulator
-        timeout-minutes: 5
-        uses: LedgerHQ/ledger-live/tools/actions/composites/cache/download@develop
+      - name: cache android emulator
+        timeout-minutes: 10
+        uses: tespkg/actions-cache@v1
         id: detox-avd
         with:
-          key: ${{ runner.os }}-detox-avd-${{ env.AVD_NAME }}-${{ env.AVD_PROFILE }}-${{ env.AVD_TARGET }}-${{ env.AVD_API }}-${{ env.AVD_ARCH }}-r2-v8
-          accessKey: "${{ secrets.R2_ACCESS_KEY_ID }}"
-          secretKey: "${{ secrets.R2_SECRET_ACCESS_KEY }}"
-          bucket: ledger-live-cache
-          endpoint: ${{ secrets.R2_ENDPOINT }}
-          region: auto
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+            /usr/local/lib/android/sdk/system-images/android-${{ env.AVD_API }}/${{ env.AVD_TARGET }}/${{ env.AVD_ARCH }}/*
+            /usr/local/lib/android/sdk/emulator/*
+          key: ${{ runner.os }}-detox-avd-${{ env.AVD_NAME }}-${{ env.AVD_PROFILE }}-${{ env.AVD_TARGET }}-${{ env.AVD_API }}-${{ env.AVD_ARCH }}
+          accessKey: ${{ env.AWS_ACCESS_KEY_ID }}
+          secretKey: ${{ env.AWS_SECRET_ACCESS_KEY }}
+          sessionToken: ${{ env.AWS_SESSION_TOKEN }}
+          bucket: ${{ env.cache-bucket }}
+          region: ${{ secrets.AWS_CACHE_REGION }}
+          use-fallback: false
 
       - name: create AVD and generate snapshot for caching
         if: steps.detox-avd.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
-        id: create-avd
         with:
           api-level: ${{ env.AVD_API }}
           arch: ${{ env.AVD_ARCH }}
@@ -594,21 +676,6 @@ jobs:
           disable-linux-hw-accel: false
           emulator-options: ${{ env.AVD_OPTIONS }}
           script: ./tools/scripts/wait_emulator_idle.sh
-
-      - name: Cache android emulator
-        uses: LedgerHQ/ledger-live/tools/actions/composites/cache/upload@develop
-        if: steps.detox-avd.outputs.cache-hit != 'true'
-        with:
-          path: |
-            /home/runner/.android/
-            /usr/local/lib/android/sdk/emulator/
-            /usr/local/lib/android/sdk/system-images/android-${{ env.AVD_API }}/${{ env.AVD_TARGET }}/${{ env.AVD_ARCH }}/
-          key: ${{ runner.os }}-detox-avd-${{ env.AVD_NAME }}-${{ env.AVD_PROFILE }}-${{ env.AVD_TARGET }}-${{ env.AVD_API }}-${{ env.AVD_ARCH }}-r2-v8
-          accessKey: "${{ secrets.R2_ACCESS_KEY_ID }}"
-          secretKey: "${{ secrets.R2_SECRET_ACCESS_KEY }}"
-          bucket: ledger-live-cache
-          endpoint: ${{ secrets.R2_ENDPOINT }}
-          region: auto
 
       - name: Setup Speculos image and Coin Apps
         id: setup-speculos
@@ -639,7 +706,7 @@ jobs:
             --e2e \
             $([[ "$PRODUCTION" == "true" ]] && printf %s '--production') \
             --shard ${{ matrix.shard }}/${{ matrix.total }} \
-            ${INPUTS_TEST_FILTER:+--filter} "${{ inputs.test_filter }}" \
+            $SHARD_TEST_FILES \
             --outputFile=artifacts/e2e-test-results-android-shard-${{ matrix.shard }}.json
 
         env:
@@ -657,6 +724,13 @@ jobs:
         with:
           name: android-test-artifacts-${{ matrix.shard }}
           path: e2e/mobile/artifacts
+
+      - name: Setup Android Shard timing artifacts
+        if: (!cancelled() || steps.run-android.outcome == 'cancelled')
+        uses: actions/upload-artifact@v4
+        with:
+          path: e2e/mobile/artifacts/e2e-test-results-android-shard-${{ matrix.shard }}-*.json
+          name: "${{ needs.determine-builds.outputs.android_timing_cache_key }}-${{ matrix.shard }}"
 
       - name: Set job output based on detox result
         id: set-output
@@ -844,124 +918,178 @@ jobs:
         shell: bash
         run: echo "::notice title=${{ matrix.platform }} Xray report URL::${{ env.JIRA_URL }}/${{ steps.publish-xray.outputs.xray_key }}"
 
-  report-on-slack:
-    name: "Test Mobile E2E > Slack Report"
-    runs-on: ubuntu-22.04
-    needs: [ allure-report-android, allure-report-ios ]
-    if: ${{ !cancelled() && (needs.allure-report-ios.outputs.report-url || needs.allure-report-android.outputs.report-url) }}
-    env:
-      IOS_STATUS: ${{ needs.allure-report-ios.outputs.finalStatus }}
-      IOS_REPORT_URL: ${{ needs.allure-report-ios.outputs.report-url }}
-      ANDROID_STATUS: ${{ needs.allure-report-android.outputs.finalStatus }}
-      ANDROID_REPORT_URL: ${{ needs.allure-report-android.outputs.report-url }}
-      ANDROID_ONLY: ${{ inputs.tests_type == 'Android Only' }}
+#  report-on-slack:
+#    name: "Test Mobile E2E > Slack Report"
+#    runs-on: ubuntu-22.04
+#    needs: [ allure-report-android, allure-report-ios ]
+#    if: ${{ !cancelled() && (needs.allure-report-ios.outputs.report-url || needs.allure-report-android.outputs.report-url) }}
+#    env:
+#      IOS_STATUS: ${{ needs.allure-report-ios.outputs.finalStatus }}
+#      IOS_REPORT_URL: ${{ needs.allure-report-ios.outputs.report-url }}
+#      ANDROID_STATUS: ${{ needs.allure-report-android.outputs.finalStatus }}
+#      ANDROID_REPORT_URL: ${{ needs.allure-report-android.outputs.report-url }}
+#      ANDROID_ONLY: ${{ inputs.tests_type == 'Android Only' }}
+#    steps:
+#      - name: format message
+#        uses: actions/github-script@v7
+#        id: message
+#        with:
+#          script: |
+#            const fs = require("fs");
+#            const text = "Ledger Live Mobile E2E tests finished";
+#            const header = [
+#              {
+#                "type": "header",
+#                "text": {
+#                  "type": "plain_text",
+#                  "text": ":ledger-logo: Ledger Live Mobile E2E tests results on ${{ github.ref_name }} - ${{ inputs.speculos_device || 'nanoX' }}",
+#                  "emoji": true
+#                }
+#              },
+#              {
+#                "type": "divider"
+#              }
+#            ];
+#
+#            const iOSResult = [
+#              {
+#                "type": "section",
+#                "text": {
+#                  "type": "mrkdwn",
+#                  "text": `- 🍏 iOS - ${{ inputs.speculos_device }}: ${process.env.IOS_STATUS !== 'success' ? '❌' : '✅'} ${{ needs.allure-report-ios.outputs.result || 'No test results' }}`
+#                }
+#              }
+#            ];
+#
+#            const androidResult = [
+#              {
+#                "type": "section",
+#                "text": {
+#                  "type": "mrkdwn",
+#                  "text": `- 🤖 Android - ${{ inputs.speculos_device }}: ${process.env.ANDROID_STATUS !== 'success' ? '❌' : '✅'} ${{ needs.allure-report-android.outputs.result || 'No test results' }}`
+#                }
+#              }
+#            ];
+#
+#            const iOSInfo = [
+#              {
+#                "type": "mrkdwn",
+#                "text": process.env.IOS_REPORT_URL ? `*Allure Report iOS*\n<${process.env.IOS_REPORT_URL}|Allure Report iOS>` : '*Allure Report iOS*\nNo Allure Report'
+#              }
+#            ];
+#
+#            const androidInfo = [
+#              {
+#                "type": "mrkdwn",
+#                "text": process.env.ANDROID_REPORT_URL ? `*Allure Report Android*\n<${process.env.ANDROID_REPORT_URL}|Allure Report Android>` : '*Allure Report Android*\nNo Allure Report'
+#              }
+#            ];
+#
+#            const infoFields = []
+#              .concat(${{ env.ANDROID_ONLY == 'true' }} ? [] : iOSInfo)
+#              .concat(androidInfo)
+#              .concat([
+#              {
+#                "type": "mrkdwn",
+#                "text": `*Workflow*\n<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|Workflow run>`
+#              }
+#            ]);
+#
+#            const infoBlock = [
+#              {
+#                "type": "divider"
+#              },
+#              {
+#                "type": "section",
+#                "fields": infoFields
+#              }
+#            ];
+#
+#            const blocks = []
+#              .concat(header)
+#              .concat(${{ env.ANDROID_ONLY == 'true' }} ? [] : iOSResult)
+#              .concat(androidResult)
+#              .concat(infoBlock);
+#
+#            const result = {
+#                attachments: [
+#                  {
+#                    color: process.env.ANDROID_STATUS !== 'success' || (process.env.IOS_STATUS !== 'success' && process.env.ANDROID_ONLY == 'false')
+#                      ? "#FF333C"
+#                      : "#33FF39",
+#                    blocks,
+#                  },
+#                ],
+#              };
+#
+#            fs.writeFileSync(`./payload-slack-content.json`, JSON.stringify(result, null, 2));
+#      - name: post to a Slack channel
+#        id: slack
+#        uses: slackapi/slack-github-action@v1.23.0
+#        with:
+#          channel-id: "CTMQ0S5SB"
+#          payload-file-path: "./payload-slack-content.json"
+#        env:
+#          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_USER_OAUTH_ACCESS_TOKEN }}
+#      - name: post to a Slack channel
+#        if: ${{ (failure() && contains(fromJson('["develop", "main"]'), github.ref_name)) || contains(fromJson('["release"]'), github.ref_name) || github.event_name == 'schedule' }}
+#        uses: slackapi/slack-github-action@v1.23.0
+#        with:
+#          channel-id: "C05FKJ7DFAP"
+#          payload-file-path: "./payload-slack-content.json"
+#        env:
+#          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_USER_OAUTH_ACCESS_TOKEN }}
+
+  merge-ios-timings:
+    name: Merge iOS Timing Files
+    needs: [ determine-builds, detox-tests-ios ]
+    runs-on: ledger-live-medium
+    if: ${{ always() && (needs.detox-tests-ios.result == 'success' || needs.detox-tests-ios.result == 'failure') }}
     steps:
-      - name: format message
-        uses: actions/github-script@v7
-        id: message
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        id: aws
         with:
-          script: |
-            const fs = require("fs");
-            const text = "Ledger Live Mobile E2E tests finished";
-            const header = [
-              {
-                "type": "header",
-                "text": {
-                  "type": "plain_text",
-                  "text": ":ledger-logo: Ledger Live Mobile E2E tests results on ${{ github.ref_name }} - ${{ inputs.speculos_device || 'nanoX' }}",
-                  "emoji": true
-                }
-              },
-              {
-                "type": "divider"
-              }
-            ];
-            
-            const iOSResult = [
-              {
-                "type": "section",
-                "text": {
-                  "type": "mrkdwn",
-                  "text": `- 🍏 iOS - ${{ inputs.speculos_device }}: ${process.env.IOS_STATUS !== 'success' ? '❌' : '✅'} ${{ needs.allure-report-ios.outputs.result || 'No test results' }}`
-                }
-              }
-            ];
-            
-            const androidResult = [
-              {
-                "type": "section",
-                "text": {
-                  "type": "mrkdwn",
-                  "text": `- 🤖 Android - ${{ inputs.speculos_device }}: ${process.env.ANDROID_STATUS !== 'success' ? '❌' : '✅'} ${{ needs.allure-report-android.outputs.result || 'No test results' }}`
-                }
-              }
-            ];
-            
-            const iOSInfo = [
-              {
-                "type": "mrkdwn",
-                "text": process.env.IOS_REPORT_URL ? `*Allure Report iOS*\n<${process.env.IOS_REPORT_URL}|Allure Report iOS>` : '*Allure Report iOS*\nNo Allure Report'
-              }
-            ];
-            
-            const androidInfo = [
-              {
-                "type": "mrkdwn",
-                "text": process.env.ANDROID_REPORT_URL ? `*Allure Report Android*\n<${process.env.ANDROID_REPORT_URL}|Allure Report Android>` : '*Allure Report Android*\nNo Allure Report'
-              }
-            ];
-            
-            const infoFields = []
-              .concat(${{ env.ANDROID_ONLY == 'true' }} ? [] : iOSInfo)
-              .concat(androidInfo)
-              .concat([
-              {
-                "type": "mrkdwn",
-                "text": `*Workflow*\n<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|Workflow run>`
-              }
-            ]);
-            
-            const infoBlock = [
-              {
-                "type": "divider"
-              },
-              {
-                "type": "section",
-                "fields": infoFields
-              }
-            ];
-            
-            const blocks = []
-              .concat(header)
-              .concat(${{ env.ANDROID_ONLY == 'true' }} ? [] : iOSResult)
-              .concat(androidResult)
-              .concat(infoBlock);
-            
-            const result = {
-                attachments: [
-                  {
-                    color: process.env.ANDROID_STATUS !== 'success' || (process.env.IOS_STATUS !== 'success' && process.env.ANDROID_ONLY == 'false')
-                      ? "#FF333C"
-                      : "#33FF39",
-                    blocks,
-                  },
-                ],
-              };
-            
-            fs.writeFileSync(`./payload-slack-content.json`, JSON.stringify(result, null, 2));
-      - name: post to a Slack channel
-        id: slack
-        uses: slackapi/slack-github-action@v1.23.0
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID_PROD }}:role/${{ secrets.AWS_CACHE_ROLE_NAME }}
+          aws-region: ${{ secrets.AWS_CACHE_REGION }}
+      - uses: LedgerHQ/ledger-live/tools/actions/composites/merge-e2e-detox-timings@refactoring/QAA-648-timing-based-sharding
         with:
-          channel-id: "CTMQ0S5SB"
-          payload-file-path: "./payload-slack-content.json"
-        env:
-          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_USER_OAUTH_ACCESS_TOKEN }}
-      - name: post to a Slack channel
-        if: ${{ (failure() && contains(fromJson('["develop", "main"]'), github.ref_name)) || contains(fromJson('["release"]'), github.ref_name) || github.event_name == 'schedule' }}
-        uses: slackapi/slack-github-action@v1.23.0
+          platform: ios
+          artifacts_dir: e2e/mobile/artifacts
+          key: ${{ needs.determine-builds.outputs.ios_timing_cache_key }}
+          aws_access_key_id: ${{ env.AWS_ACCESS_KEY_ID }}
+          aws_secret_access_key: ${{ env.AWS_SECRET_ACCESS_KEY }}
+          aws_session_token: ${{ env.AWS_SESSION_TOKEN }}
+          aws_region: ${{ secrets.AWS_CACHE_REGION }}
+          cache_bucket: ${{ env.cache-bucket }}
+          github_ref: ${{ github.ref }}
+          github_run_id: ${{ github.run_id }}
+          roleName: ${{ secrets.AWS_CACHE_ROLE_NAME }}
+          accountId: ${{ secrets.AWS_ACCOUNT_ID_PROD }}
+
+  merge-android-timings:
+    name: Merge Android Timing Files
+    needs: [ determine-builds, detox-tests-android ]
+    runs-on: ledger-live-medium
+    if: ${{ always() && (needs.detox-tests-android.result == 'success' || needs.detox-tests-android.result == 'failure') }}
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        id: aws
         with:
-          channel-id: "C05FKJ7DFAP"
-          payload-file-path: "./payload-slack-content.json"
-        env:
-          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_USER_OAUTH_ACCESS_TOKEN }}
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID_PROD }}:role/${{ secrets.AWS_CACHE_ROLE_NAME }}
+          aws-region: ${{ secrets.AWS_CACHE_REGION }}
+      - uses: LedgerHQ/ledger-live/tools/actions/composites/merge-e2e-detox-timings@refactoring/QAA-648-timing-based-sharding
+        with:
+          platform: android
+          artifacts_dir: e2e/mobile/artifacts
+          key: ${{ needs.determine-builds.outputs.android_timing_cache_key }}
+          aws_access_key_id: ${{ env.AWS_ACCESS_KEY_ID }}
+          aws_secret_access_key: ${{ env.AWS_SECRET_ACCESS_KEY }}
+          aws_session_token: ${{ env.AWS_SESSION_TOKEN }}
+          aws_region: ${{ secrets.AWS_CACHE_REGION }}
+          cache_bucket: ${{ env.cache-bucket }}
+          github_ref: ${{ github.ref }}
+          github_run_id: ${{ github.run_id }}
+          roleName: ${{ secrets.AWS_CACHE_ROLE_NAME }}
+          accountId: ${{ secrets.AWS_ACCOUNT_ID_PROD }}

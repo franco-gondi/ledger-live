@@ -7,6 +7,7 @@ let cache = true;
 let shard = "";
 let target = "release";
 let filter = "";
+let testFilesArg = [];
 let outputFile = "";
 
 $.verbose = true; // everything works like in v7
@@ -61,7 +62,6 @@ const test_ios = async () => {
       --retries 2 \
       --runInBand \
       --cleanup \
-      --shard ${shard} \
       ${filteredArgs}`;
 };
 
@@ -80,7 +80,6 @@ const test_android = async () => {
       --retries 2 \\
       --runInBand \\
       --cleanup \\
-      --shard ${shard} \\
       ${filteredArgs}`;
 };
 
@@ -160,8 +159,12 @@ const filteredArgs = extraArgs.filter(arg => {
   );
 });
 
-if (filter) {
-  filteredArgs.push(...filter.split(" "));
+if (filteredArgs.length > 0) {
+  if (filteredArgs.length === 1 && filteredArgs[0].includes(" ")) {
+    testFilesArg = filteredArgs[0].split(" ");
+  } else {
+    testFilesArg = filteredArgs;
+  }
 }
 
 if (outputFile) {
