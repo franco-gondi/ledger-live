@@ -78,35 +78,65 @@ runs:
           if [ -f "$existing_file" ]; then
             echo "Found existing cached timing file, performing incremental merge..."
             # Merge existing cached file with new shard files, updating existing test timings
-            jq -s '
-              # Get existing and new test results
-              .[0].testResults as $existing |
-              ([.[1:][].testResults] | add) as $new |
-              # Create a map of existing tests by name for easy lookup
-              ($existing | map({key: .name, value: .}) | from_entries) as $existingMap |
-              # Create a map of new tests by name
-              ($new | map({key: .name, value: .}) | from_entries) as $newMap |
-              # Merge maps: new tests override existing ones
-              ($existingMap + $newMap) as $mergedMap |
-              # Convert back to array and merge with other fields
-              .[0] * {
-                testResults: ($mergedMap | to_entries | map(.value)),
-                numFailedTestSuites: ([.[].numFailedTestSuites] | add),
-                numFailedTests: ([.[].numFailedTests] | add),
-                numPassedTestSuites: ([.[].numPassedTestSuites] | add),
-                numPassedTests: ([.[].numPassedTests] | add),
-                numPendingTestSuites: ([.[].numPendingTestSuites] | add),
-                numPendingTests: ([.[].numPendingTests] | add),
-                numTotalTestSuites: ([.[].numTotalTestSuites] | add),
-                numTotalTests: ([.[].numTotalTests] | add)
-              }
-            ' "$existing_file" $pattern > "./e2e-test-results-${{ inputs.platform }}.json"
-            echo "Incrementally merged timing files with existing cache"
+            # Filter out null/empty files before processing
+            valid_files=()
+            for file in $pattern; do
+              if [ -s "$file" ] && [ "$(jq -r 'type' "$file" 2>/dev/null)" = "object" ]; then
+                valid_files+=("$file")
+              else
+                echo "Skipping invalid file: $file"
+              fi
+            done
+            
+            if [ ${#valid_files[@]} -gt 0 ]; then
+              jq -s '
+                # Get existing and new test results
+                .[0].testResults as $existing |
+                ([.[1:][].testResults] | add) as $new |
+                # Create a map of existing tests by name for easy lookup
+                ($existing | map({key: .name, value: .}) | from_entries) as $existingMap |
+                # Create a map of new tests by name
+                ($new | map({key: .name, value: .}) | from_entries) as $newMap |
+                # Merge maps: new tests override existing ones
+                ($existingMap + $newMap) as $mergedMap |
+                # Convert back to array and merge with other fields
+                .[0] * {
+                  testResults: ($mergedMap | to_entries | map(.value)),
+                  numFailedTestSuites: ([.[].numFailedTestSuites] | add),
+                  numFailedTests: ([.[].numFailedTests] | add),
+                  numPassedTestSuites: ([.[].numPassedTestSuites] | add),
+                  numPassedTests: ([.[].numPassedTests] | add),
+                  numPendingTestSuites: ([.[].numPendingTestSuites] | add),
+                  numPendingTests: ([.[].numPendingTests] | add),
+                  numTotalTestSuites: ([.[].numTotalTestSuites] | add),
+                  numTotalTests: ([.[].numTotalTests] | add)
+                }
+              ' "$existing_file" "${valid_files[@]}" > "./e2e-test-results-${{ inputs.platform }}.json"
+              echo "Incrementally merged timing files with existing cache"
+            else
+              echo "No valid shard files found, keeping existing cache"
+              cp "$existing_file" "./e2e-test-results-${{ inputs.platform }}.json"
+            fi
           else
             echo "No existing cached timing file found, performing fresh merge..."
             # No existing file, just merge shard files
-            jq -s '.[0] * {testResults: [.[].testResults] | add, numFailedTestSuites: ([.[].numFailedTestSuites] | add), numFailedTests: ([.[].numFailedTests] | add), numPassedTestSuites: ([.[].numPassedTestSuites] | add), numPassedTests: ([.[].numPassedTests] | add), numPendingTestSuites: ([.[].numPendingTestSuites] | add), numPendingTests: ([.[].numPendingTests] | add), numTotalTestSuites: ([.[].numTotalTestSuites] | add), numTotalTests: ([.[].numTotalTests] | add)}' $pattern > "./e2e-test-results-${{ inputs.platform }}.json"
-            echo "Fresh merge of timing files"
+            # Filter out null/empty files before processing
+            valid_files=()
+            for file in $pattern; do
+              if [ -s "$file" ] && [ "$(jq -r 'type' "$file" 2>/dev/null)" = "object" ]; then
+                valid_files+=("$file")
+              else
+                echo "Skipping invalid file: $file"
+              fi
+            done
+            
+            if [ ${#valid_files[@]} -gt 0 ]; then
+              jq -s '.[0] * {testResults: [.[].testResults] | add, numFailedTestSuites: ([.[].numFailedTestSuites] | add), numFailedTests: ([.[].numFailedTests] | add), numPassedTestSuites: ([.[].numPassedTestSuites] | add), numPassedTests: ([.[].numPassedTests] | add), numPendingTestSuites: ([.[].numPendingTestSuites] | add), numPendingTests: ([.[].numPendingTests] | add), numTotalTestSuites: ([.[].numTotalTestSuites] | add), numTotalTests: ([.[].numTotalTests] | add)}' "${valid_files[@]}" > "./e2e-test-results-${{ inputs.platform }}.json"
+              echo "Fresh merge of timing files"
+            else
+              echo "No valid shard files found, creating empty timing file"
+              echo '{"testResults": [], "numFailedTestSuites": 0, "numFailedTests": 0, "numPassedTestSuites": 0, "numPassedTests": 0, "numPendingTestSuites": 0, "numPendingTests": 0, "numTotalTestSuites": 0, "numTotalTests": 0, "success": true}' > "./e2e-test-results-${{ inputs.platform }}.json"
+            fi
           fi
         else
           echo "No timing files found for pattern $pattern, skipping merge."
