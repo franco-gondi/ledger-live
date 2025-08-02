@@ -66,8 +66,6 @@ runs:
     - name: List timing files in artifacts
       shell: bash
       run: |
-        echo "Contents of artifacts:"
-        ls -l "artifacts" || echo "No such directory"
         echo "Cached timing file exists: $([ -f "${{ inputs.artifacts_dir }}/e2e-test-results-${{ inputs.platform }}.json" ] && echo "Yes" || echo "No")"
 
     - name: Merge timing files
