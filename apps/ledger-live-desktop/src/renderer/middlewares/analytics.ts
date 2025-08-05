@@ -1,4 +1,4 @@
-import { Middleware } from "redux";
+import { Middleware } from "@reduxjs/toolkit";
 import { start } from "~/renderer/analytics/segment";
 import createStore from "../createStore";
 import { State } from "../reducers";

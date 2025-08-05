@@ -16,7 +16,7 @@ import walletSync, { WalletSyncState } from "./walletSync";
 import trustchain from "./trustchain";
 import { TrustchainStore } from "@ledgerhq/ledger-key-ring-protocol/store";
 import { getEnv } from "@ledgerhq/live-env";
-import countervalues from "./countervalues";
+import countervalues, { CountervaluesState } from "./countervalues";
 
 export type State = {
   accounts: AccountsState;
@@ -32,6 +32,7 @@ export type State = {
   wallet: WalletState;
   walletSync: WalletSyncState;
   trustchain: TrustchainStore;
+  countervalues: CountervaluesState;
 };
 
 export default combineReducers({
