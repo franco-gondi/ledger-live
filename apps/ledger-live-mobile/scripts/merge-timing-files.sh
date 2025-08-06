@@ -82,6 +82,10 @@ invalid_files=()
 
 for file in "${shard_files[@]}"; do
   log "Validating file: $file"
+  log "  File size: $(wc -c < "$file") bytes"
+  log "  File content:"
+  cat "$file" | sed 's/^/    /'
+  log "  JSON type: $(jq -r 'type' "$file" 2>/dev/null || echo 'invalid')"
   
   # Check if file exists and is not empty
   if [ ! -s "$file" ]; then
@@ -101,8 +105,6 @@ for file in "${shard_files[@]}"; do
   json_type=$(jq -r 'type' "$file" 2>/dev/null)
   if [ "$json_type" != "object" ]; then
     log "  ✗ File is not a JSON object (type: $json_type): $file"
-    log "  Content preview:"
-    head -3 "$file" | sed 's/^/    /'
     invalid_files+=("$file")
     continue
   fi
@@ -111,6 +113,9 @@ for file in "${shard_files[@]}"; do
   if ! jq -e '.testResults' "$file" >/dev/null 2>&1; then
     log "  ⚠ File missing testResults field: $file"
     # Still consider it valid but warn
+  else
+    log "  testResults type: $(jq -r '.testResults | type' "$file" 2>/dev/null || echo 'missing')"
+    log "  testResults length: $(jq -r '.testResults | length' "$file" 2>/dev/null || echo 'N/A')"
   fi
   
   log "  ✓ Valid file: $file"
