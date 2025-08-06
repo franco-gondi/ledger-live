@@ -59,7 +59,6 @@ const test_ios = async () => {
       --take-screenshots failing \
       --forceExit \
       --headless \
-      --retries 2 \
       --runInBand \
       --cleanup \
       ${filteredArgs}`;
