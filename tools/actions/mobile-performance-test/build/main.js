@@ -129616,13 +129616,13 @@ var require_bcrypt_pbkdf = __commonJS({
 var cpufeatures_default;
 var init_cpufeatures = __esm({
   "../../../node_modules/.pnpm/cpu-features@0.0.10/node_modules/cpu-features/build/Release/cpufeatures.node"() {
-    cpufeatures_default = "./cpufeatures-5ODJHNUT.node";
+    cpufeatures_default = "./cpufeatures-HC75XWUE.node";
   }
 });
 
-// node-file:/Users/robin.vincent/Desktop/ledger-live/node_modules/.pnpm/cpu-features@0.0.10/node_modules/cpu-features/build/Release/cpufeatures.node
+// node-file:/Users/yoann.sitbon/projects/ledger-live/node_modules/.pnpm/cpu-features@0.0.10/node_modules/cpu-features/build/Release/cpufeatures.node
 var require_cpufeatures = __commonJS({
-  "node-file:/Users/robin.vincent/Desktop/ledger-live/node_modules/.pnpm/cpu-features@0.0.10/node_modules/cpu-features/build/Release/cpufeatures.node"(exports2, module2) {
+  "node-file:/Users/yoann.sitbon/projects/ledger-live/node_modules/.pnpm/cpu-features@0.0.10/node_modules/cpu-features/build/Release/cpufeatures.node"(exports2, module2) {
     "use strict";
     init_cpufeatures();
     try {
@@ -130354,13 +130354,13 @@ var require_utils8 = __commonJS({
 var sshcrypto_default;
 var init_sshcrypto = __esm({
   "../../../node_modules/.pnpm/ssh2@1.16.0/node_modules/ssh2/lib/protocol/crypto/build/Release/sshcrypto.node"() {
-    sshcrypto_default = "./sshcrypto-MDTPSIE7.node";
+    sshcrypto_default = "./sshcrypto-PMHKRUGO.node";
   }
 });
 
-// node-file:/Users/robin.vincent/Desktop/ledger-live/node_modules/.pnpm/ssh2@1.16.0/node_modules/ssh2/lib/protocol/crypto/build/Release/sshcrypto.node
+// node-file:/Users/yoann.sitbon/projects/ledger-live/node_modules/.pnpm/ssh2@1.16.0/node_modules/ssh2/lib/protocol/crypto/build/Release/sshcrypto.node
 var require_sshcrypto = __commonJS({
-  "node-file:/Users/robin.vincent/Desktop/ledger-live/node_modules/.pnpm/ssh2@1.16.0/node_modules/ssh2/lib/protocol/crypto/build/Release/sshcrypto.node"(exports2, module2) {
+  "node-file:/Users/yoann.sitbon/projects/ledger-live/node_modules/.pnpm/ssh2@1.16.0/node_modules/ssh2/lib/protocol/crypto/build/Release/sshcrypto.node"(exports2, module2) {
     "use strict";
     init_sshcrypto();
     try {
