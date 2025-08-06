@@ -82,10 +82,6 @@ invalid_files=()
 
 for file in "${shard_files[@]}"; do
   log "Validating file: $file"
-  log "  File size: $(wc -c < "$file") bytes"
-  log "  File content:"
-  cat "$file" | sed 's/^/    /'
-  log "  JSON type: $(jq -r 'type' "$file" 2>/dev/null || echo 'invalid')"
   
   # Check if file exists and is not empty
   if [ ! -s "$file" ]; then
@@ -113,9 +109,6 @@ for file in "${shard_files[@]}"; do
   if ! jq -e '.testResults' "$file" >/dev/null 2>&1; then
     log "  ⚠ File missing testResults field: $file"
     # Still consider it valid but warn
-  else
-    log "  testResults type: $(jq -r '.testResults | type' "$file" 2>/dev/null || echo 'missing')"
-    log "  testResults length: $(jq -r '.testResults | length' "$file" 2>/dev/null || echo 'N/A')"
   fi
   
   log "  ✓ Valid file: $file"
@@ -123,13 +116,8 @@ for file in "${shard_files[@]}"; do
 done
 
 log "Valid files: ${#valid_files[@]}"
-log "Invalid files: ${#invalid_files[@]}"
-
 if [ ${#invalid_files[@]} -gt 0 ]; then
-  log "Invalid files that will be skipped:"
-  for file in "${invalid_files[@]}"; do
-    log "  - $file"
-  done
+  log "Invalid files that will be skipped: ${invalid_files[*]}"
 fi
 
 # Perform merge based on whether existing file exists
@@ -139,15 +127,7 @@ if [ -f "$existing_file" ]; then
   if [ ${#valid_files[@]} -gt 0 ]; then
     log "Merging ${#valid_files[@]} valid files with existing cache..."
     
-    # Incremental merge with existing file - with additional debugging
-    log "Debugging merge - existing file: $existing_file"
-    log "Debugging merge - valid files: ${valid_files[*]}"
-    
-    # First, let's check what's in the existing file
-    log "Existing file content preview:"
-    head -3 "$existing_file" | sed 's/^/    /'
-    
-    # Use a more robust merge approach
+    # Incremental merge with existing file
     jq -s '
       # Get existing and new test results with null checks
       (.[0].testResults // []) as $existing |
@@ -173,24 +153,7 @@ if [ -f "$existing_file" ]; then
       }
     ' "$existing_file" "${valid_files[@]}" > "$output_file"
     
-    if [ $? -eq 0 ]; then
-      log "Incrementally merged timing files with existing cache"
-    else
-      log "Incremental merge failed, trying fallback approach..."
-      # Fallback: just merge the new files without the existing cache
-      jq -s '.[0] * {
-        testResults: ([.[] | select(.testResults != null) | .testResults] | add // []),
-        numFailedTestSuites: ([.[] | select(.numFailedTestSuites != null) | .numFailedTestSuites] | add // 0),
-        numFailedTests: ([.[] | select(.numFailedTests != null) | .numFailedTests] | add // 0),
-        numPassedTestSuites: ([.[] | select(.numPassedTestSuites != null) | .numPassedTestSuites] | add // 0),
-        numPassedTests: ([.[] | select(.numPassedTests != null) | .numPassedTests] | add // 0),
-        numPendingTestSuites: ([.[] | select(.numPendingTestSuites != null) | .numPendingTestSuites] | add // 0),
-        numPendingTests: ([.[] | select(.numPendingTests != null) | .numPendingTests] | add // 0),
-        numTotalTestSuites: ([.[] | select(.numTotalTestSuites != null) | .numTotalTestSuites] | add // 0),
-        numTotalTests: ([.[] | select(.numTotalTests != null) | .numTotalTests] | add // 0)
-      }' "${valid_files[@]}" > "$output_file"
-      log "Used fallback merge approach"
-    fi
+    log "Incrementally merged timing files with existing cache"
   else
     log "No valid shard files found, keeping existing cache"
     cp "$existing_file" "$output_file"
