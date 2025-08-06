@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo } from "react";
 import { useTheme } from "styled-components/native";
 import { IconsLegacy } from "@ledgerhq/native-ui";
-
 import { BottomTabBarProps, createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { useSelector } from "react-redux";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -95,7 +94,6 @@ export default function MainNavigator() {
         layout={unmountOnBlur}
         options={{
           headerShown: false,
-
           tabBarIcon: props => <PortfolioTabIcon {...props} />,
         }}
         listeners={({ navigation }) => ({
@@ -103,7 +101,7 @@ export default function MainNavigator() {
             e.preventDefault();
             managerLockAwareCallback(() => {
               navigation.navigate(NavigatorName.Portfolio, {
-                screen: ScreenName.Portfolio,
+                screen: NavigatorName.WalletTab,
               });
             });
           },
@@ -129,12 +127,16 @@ export default function MainNavigator() {
             e.preventDefault();
             managerLockAwareCallback(() => {
               if (readOnlyModeEnabled && hasOrderedNano) {
-                navigation.navigate(ScreenName.PostBuyDeviceSetupNanoWallScreen);
+                const parent = navigation.getParent();
+                if (parent) {
+                  parent.navigate(ScreenName.PostBuyDeviceSetupNanoWallScreen);
+                }
               } else if (readOnlyModeEnabled) {
                 navigateToRebornFlow();
               } else
                 navigation.navigate(NavigatorName.Earn, {
                   screen: ScreenName.Earn,
+                  params: {},
                 });
             });
           },
@@ -202,7 +204,10 @@ export default function MainNavigator() {
             e.preventDefault();
             managerLockAwareCallback(() => {
               if (readOnlyModeEnabled && hasOrderedNano) {
-                navigation.navigate(ScreenName.PostBuyDeviceSetupNanoWallScreen);
+                const parent = navigation.getParent();
+                if (parent) {
+                  parent.navigate(ScreenName.PostBuyDeviceSetupNanoWallScreen);
+                }
               } else if (readOnlyModeEnabled) {
                 navigateToRebornFlow();
               } else {
