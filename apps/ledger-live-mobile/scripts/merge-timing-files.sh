@@ -139,10 +139,18 @@ if [ -f "$existing_file" ]; then
   if [ ${#valid_files[@]} -gt 0 ]; then
     log "Merging ${#valid_files[@]} valid files with existing cache..."
     
-    # Incremental merge with existing file
+    # Incremental merge with existing file - with additional debugging
+    log "Debugging merge - existing file: $existing_file"
+    log "Debugging merge - valid files: ${valid_files[*]}"
+    
+    # First, let's check what's in the existing file
+    log "Existing file content preview:"
+    head -3 "$existing_file" | sed 's/^/    /'
+    
+    # Use a more robust merge approach
     jq -s '
-      # Get existing and new test results
-      .[0].testResults as $existing |
+      # Get existing and new test results with null checks
+      (.[0].testResults // []) as $existing |
       # Filter out null testResults and add valid ones
       ([.[1:][] | select(.testResults != null) | .testResults] | add // []) as $new |
       # Create a map of existing tests by name for easy lookup
@@ -165,7 +173,24 @@ if [ -f "$existing_file" ]; then
       }
     ' "$existing_file" "${valid_files[@]}" > "$output_file"
     
-    log "Incrementally merged timing files with existing cache"
+    if [ $? -eq 0 ]; then
+      log "Incrementally merged timing files with existing cache"
+    else
+      log "Incremental merge failed, trying fallback approach..."
+      # Fallback: just merge the new files without the existing cache
+      jq -s '.[0] * {
+        testResults: ([.[] | select(.testResults != null) | .testResults] | add // []),
+        numFailedTestSuites: ([.[] | select(.numFailedTestSuites != null) | .numFailedTestSuites] | add // 0),
+        numFailedTests: ([.[] | select(.numFailedTests != null) | .numFailedTests] | add // 0),
+        numPassedTestSuites: ([.[] | select(.numPassedTestSuites != null) | .numPassedTestSuites] | add // 0),
+        numPassedTests: ([.[] | select(.numPassedTests != null) | .numPassedTests] | add // 0),
+        numPendingTestSuites: ([.[] | select(.numPendingTestSuites != null) | .numPendingTestSuites] | add // 0),
+        numPendingTests: ([.[] | select(.numPendingTests != null) | .numPendingTests] | add // 0),
+        numTotalTestSuites: ([.[] | select(.numTotalTestSuites != null) | .numTotalTestSuites] | add // 0),
+        numTotalTests: ([.[] | select(.numTotalTests != null) | .numTotalTests] | add // 0)
+      }' "${valid_files[@]}" > "$output_file"
+      log "Used fallback merge approach"
+    fi
   else
     log "No valid shard files found, keeping existing cache"
     cp "$existing_file" "$output_file"
