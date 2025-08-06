@@ -48,6 +48,11 @@ export const devices = {
     img: require("../../../../assets/images/devices/Europa.webp"),
     setupTime: 300000,
   },
+  apex: {
+    id: DeviceModelId.apex,
+    img: require("../../../../assets/images/devices/Apex.webp"),
+    setupTime: 300000,
+  },
 };
 
 const NOT_SUPPORTED_DEVICES_IOS = [DeviceModelId.nanoS, DeviceModelId.nanoSP];
@@ -55,6 +60,7 @@ const NOT_SUPPORTED_DEVICES_IOS = [DeviceModelId.nanoS, DeviceModelId.nanoSP];
 const availableDevices = [
   devices.stax,
   devices.europa,
+  devices.apex,
   devices.nanoX,
   devices.nanoSP,
   devices.nanoS,

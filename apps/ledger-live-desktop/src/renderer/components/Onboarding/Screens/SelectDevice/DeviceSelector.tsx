@@ -12,17 +12,18 @@ const DeviceSelectContainer = styled(Flex).attrs({
   height: "100%",
 })``;
 
-const allDevicesModelIds = [
+const allDevicesModelIds: DeviceModelId[] = [
   DeviceModelId.stax,
   DeviceModelId.europa,
+  DeviceModelId.apex,
   DeviceModelId.nanoS,
   DeviceModelId.nanoSP,
   DeviceModelId.nanoX,
 ];
 
-interface DeviceSelectorProps {
-  onClick: (arg1: DeviceModelId) => void;
-}
+type DeviceSelectorProps = {
+  onClick(deviceModelId: DeviceModelId): void;
+};
 
 export function DeviceSelector({ onClick }: DeviceSelectorProps) {
   return (
@@ -32,8 +33,8 @@ export function DeviceSelector({ onClick }: DeviceSelectorProps) {
           id={`device-${deviceModelId}`}
           key={deviceModelId}
           label={getDeviceModel(deviceModelId).productName}
-          Illu={<DeviceIllustration deviceId={deviceModelId as DeviceModelId} />}
-          onClick={() => onClick(deviceModelId as DeviceModelId)}
+          illustration={<DeviceIllustration deviceId={deviceModelId} />}
+          onClick={() => onClick(deviceModelId)}
           isFirst={index === 0}
           isLast={index === arr.length - 1}
         />
