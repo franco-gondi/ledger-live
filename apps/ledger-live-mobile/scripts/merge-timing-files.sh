@@ -138,7 +138,8 @@ if [ -f "$existing_file" ]; then
     jq -s '
       # Get existing and new test results
       .[0].testResults as $existing |
-      ([.[1:][].testResults] | add) as $new |
+      # Filter out null testResults and add valid ones
+      ([.[1:][] | select(.testResults != null) | .testResults] | add // []) as $new |
       # Create a map of existing tests by name for easy lookup
       ($existing | map({key: .name, value: .}) | from_entries) as $existingMap |
       # Create a map of new tests by name
@@ -148,14 +149,14 @@ if [ -f "$existing_file" ]; then
       # Convert back to array and merge with other fields
       .[0] * {
         testResults: ($mergedMap | to_entries | map(.value)),
-        numFailedTestSuites: ([.[].numFailedTestSuites] | add),
-        numFailedTests: ([.[].numFailedTests] | add),
-        numPassedTestSuites: ([.[].numPassedTestSuites] | add),
-        numPassedTests: ([.[].numPassedTests] | add),
-        numPendingTestSuites: ([.[].numPendingTestSuites] | add),
-        numPendingTests: ([.[].numPendingTests] | add),
-        numTotalTestSuites: ([.[].numTotalTestSuites] | add),
-        numTotalTests: ([.[].numTotalTests] | add)
+        numFailedTestSuites: ([.[] | select(.numFailedTestSuites != null) | .numFailedTestSuites] | add // 0),
+        numFailedTests: ([.[] | select(.numFailedTests != null) | .numFailedTests] | add // 0),
+        numPassedTestSuites: ([.[] | select(.numPassedTestSuites != null) | .numPassedTestSuites] | add // 0),
+        numPassedTests: ([.[] | select(.numPassedTests != null) | .numPassedTests] | add // 0),
+        numPendingTestSuites: ([.[] | select(.numPendingTestSuites != null) | .numPendingTestSuites] | add // 0),
+        numPendingTests: ([.[] | select(.numPendingTests != null) | .numPendingTests] | add // 0),
+        numTotalTestSuites: ([.[] | select(.numTotalTestSuites != null) | .numTotalTestSuites] | add // 0),
+        numTotalTests: ([.[] | select(.numTotalTests != null) | .numTotalTests] | add // 0)
       }
     ' "$existing_file" "${valid_files[@]}" > "$output_file"
     
@@ -172,15 +173,15 @@ else
     
     # Fresh merge of shard files only
     jq -s '.[0] * {
-      testResults: [.[].testResults] | add,
-      numFailedTestSuites: ([.[].numFailedTestSuites] | add),
-      numFailedTests: ([.[].numFailedTests] | add),
-      numPassedTestSuites: ([.[].numPassedTestSuites] | add),
-      numPassedTests: ([.[].numPassedTests] | add),
-      numPendingTestSuites: ([.[].numPendingTestSuites] | add),
-      numPendingTests: ([.[].numPendingTests] | add),
-      numTotalTestSuites: ([.[].numTotalTestSuites] | add),
-      numTotalTests: ([.[].numTotalTests] | add)
+      testResults: ([.[] | select(.testResults != null) | .testResults] | add // []),
+      numFailedTestSuites: ([.[] | select(.numFailedTestSuites != null) | .numFailedTestSuites] | add // 0),
+      numFailedTests: ([.[] | select(.numFailedTests != null) | .numFailedTests] | add // 0),
+      numPassedTestSuites: ([.[] | select(.numPassedTestSuites != null) | .numPassedTestSuites] | add // 0),
+      numPassedTests: ([.[] | select(.numPassedTests != null) | .numPassedTests] | add // 0),
+      numPendingTestSuites: ([.[] | select(.numPendingTestSuites != null) | .numPendingTestSuites] | add // 0),
+      numPendingTests: ([.[] | select(.numPendingTests != null) | .numPendingTests] | add // 0),
+      numTotalTestSuites: ([.[] | select(.numTotalTestSuites != null) | .numTotalTestSuites] | add // 0),
+      numTotalTests: ([.[] | select(.numTotalTests != null) | .numTotalTests] | add // 0)
     }' "${valid_files[@]}" > "$output_file"
     
     log "Fresh merge of timing files"
