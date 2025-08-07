@@ -8,7 +8,6 @@ export class Drawer extends Component {
   readonly drawerOverlay = this.page.locator("[data-testid='drawer-overlay'][style='opacity: 1;']");
   private closeButton = this.page.getByTestId("drawer-close-button").first();
   private addAccountButton = this.page.getByTestId("add-account-button");
-  private addAccountButtonTest = this.page.getByText("Add new or existing account");
 
   @step("Wait for drawer to be visible")
   async waitForDrawerToBeVisible() {
@@ -34,6 +33,6 @@ export class Drawer extends Component {
 
   @step("Click on add account button")
   async clickOnAddAccountButton() {
-    await this.addAccountButtonTest.click({ force: true });
+    await this.addAccountButton.click();
   }
 }

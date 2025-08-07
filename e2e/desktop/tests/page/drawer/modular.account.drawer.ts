@@ -6,6 +6,7 @@ export class ModularAccountDrawer extends Drawer {
   private drawerContent = this.page.getByTestId("modular-account-selection-container");
   private accountRowByName = (accountName: string) =>
     this.page.locator("[data-testid^='account-row-']").filter({ hasText: accountName });
+  private addNewExistingAccountButton = this.page.getByText("Add new or existing account");
 
   @step("Wait for drawer to be visible")
   async waitForDrawerToBeVisible() {
@@ -30,7 +31,7 @@ export class ModularAccountDrawer extends Drawer {
   @step("Click on add and existing account button")
   async clickOnAddAndExistingAccountButton() {
     if (await this.isModularAccountDrawerVisible()) {
-      await this.clickOnAddAccountButton();
+      await this.addNewExistingAccountButton.click();
     }
   }
 }
