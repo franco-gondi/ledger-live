@@ -76,6 +76,15 @@ import FLEX_LIGHT_PIN from "~/renderer/animations/flex/light/pin.json";
 import FLEX_LIGHT_CONTINUE from "~/renderer/animations/flex/light/continue.json";
 
 // @ts-ignore
+import APEX_DARK_PIN from "~/renderer/animations/apex/dark/pin.json";
+// @ts-ignore
+import APEX_DARK_CONTINUE from "~/renderer/animations/apex/dark/continue.json";
+// @ts-ignore
+import APEX_LIGHT_PIN from "~/renderer/animations/apex/light/pin.json";
+// @ts-ignore
+import APEX_LIGHT_CONTINUE from "~/renderer/animations/apex/light/continue.json";
+
+// @ts-ignore
 import NANOX_DARK_PIN from "~/renderer/animations/nanoX/dark/pin.json";
 // // @ts-ignore
 // import NANOX_DARK_PAIRING from "~/renderer/animations/nanoX/dark/pairing.json";
@@ -102,14 +111,18 @@ import NANOSP_LIGHT_PIN from "~/renderer/animations/nanoSP/light/pin.json";
 import NANOSP_LIGHT_CONTINUE from "~/renderer/animations/nanoSP/light/continue.json";
 
 // Flex onboarding success animation
+import STAX_LIGHT_CONFIRM_LOCKSCREEN from "~/renderer/animations/stax/light/frame.json";
+import STAX_DARK_CONFIRM_LOCKSCREEN from "~/renderer/animations/stax/dark/frame.json";
+
 import FLEX_LIGHT_ONBOARDING_SUCCESS from "~/renderer/animations/flex/light/onboardingSuccess.json";
 import FLEX_DARK_ONBOARDING_SUCCESS from "~/renderer/animations/flex/dark/onboardingSuccess.json";
-
 import FLEX_LIGHT_CONFIRM_LOCKSCREEN from "~/renderer/animations/flex/light/confirmLockscreen.json";
 import FLEX_DARK_CONFIRM_LOCKSCREEN from "~/renderer/animations/flex/dark/confirmLockscreen.json";
 
-import STAX_LIGHT_CONFIRM_LOCKSCREEN from "~/renderer/animations/stax/light/frame.json";
-import STAX_DARK_CONFIRM_LOCKSCREEN from "~/renderer/animations/stax/dark/frame.json";
+import APEX_LIGHT_ONBOARDING_SUCCESS from "~/renderer/animations/apex/light/onboardingSuccess.json";
+import APEX_DARK_ONBOARDING_SUCCESS from "~/renderer/animations/apex/dark/onboardingSuccess.json";
+import APEX_LIGHT_CONFIRM_LOCKSCREEN from "~/renderer/animations/apex/light/confirmLockscreen.json";
+import APEX_DARK_CONFIRM_LOCKSCREEN from "~/renderer/animations/apex/dark/confirmLockscreen.json";
 
 /* eslint-enable camelcase */
 type ThemedAnimation = Record<Theme["theme"], Record<string, unknown>>;
@@ -382,58 +395,56 @@ const europa: DeviceAnimations<AnimationKey | "onboardingSuccess"> = {
 
 const apex: DeviceAnimations<AnimationKey | "onboardingSuccess"> = {
   plugAndPinCode: {
-    light: FLEX_LIGHT_PIN,
-    dark: FLEX_DARK_PIN,
+    light: APEX_LIGHT_PIN,
+    dark: APEX_DARK_PIN,
   },
   enterPinCode: {
-    light: FLEX_LIGHT_PIN,
-    dark: FLEX_DARK_PIN,
+    light: APEX_LIGHT_PIN,
+    dark: APEX_DARK_PIN,
   },
   quitApp: {
-    light: FLEX_LIGHT_CONTINUE,
-    dark: FLEX_DARK_CONTINUE,
+    light: APEX_LIGHT_CONTINUE,
+    dark: APEX_DARK_CONTINUE,
   },
   allowManager: {
-    light: FLEX_LIGHT_CONTINUE,
-    dark: FLEX_DARK_CONTINUE,
+    light: APEX_LIGHT_CONTINUE,
+    dark: APEX_DARK_CONTINUE,
   },
   openApp: {
-    light: FLEX_LIGHT_CONTINUE,
-    dark: FLEX_DARK_CONTINUE,
+    light: APEX_LIGHT_CONTINUE,
+    dark: APEX_DARK_CONTINUE,
   },
   verify: {
-    light: FLEX_LIGHT_CONTINUE,
-    dark: FLEX_DARK_CONTINUE,
+    light: APEX_LIGHT_CONTINUE,
+    dark: APEX_DARK_CONTINUE,
   },
   sign: {
-    light: FLEX_LIGHT_CONTINUE,
-    dark: FLEX_DARK_CONTINUE,
+    light: APEX_LIGHT_CONTINUE,
+    dark: APEX_DARK_CONTINUE,
   },
   firmwareUpdating: {
-    light: FLEX_LIGHT_PIN,
-    dark: FLEX_DARK_PIN,
+    light: APEX_LIGHT_PIN,
+    dark: APEX_DARK_PIN,
   },
   installLoading: {
-    light: FLEX_LIGHT_CONTINUE,
-    dark: FLEX_DARK_CONTINUE,
+    light: APEX_LIGHT_CONTINUE,
+    dark: APEX_DARK_CONTINUE,
   },
-  // Keep
   confirmLockscreen: {
-    light: FLEX_LIGHT_CONFIRM_LOCKSCREEN,
-    dark: FLEX_DARK_CONFIRM_LOCKSCREEN,
+    light: APEX_LIGHT_CONFIRM_LOCKSCREEN,
+    dark: APEX_DARK_CONFIRM_LOCKSCREEN,
   },
   recoverWithProtect: {
-    light: FLEX_LIGHT_PAIRED,
-    dark: FLEX_DARK_PAIRED,
+    light: APEX_LIGHT_CONTINUE,
+    dark: APEX_DARK_CONTINUE,
   },
   connectionSuccess: {
-    light: FLEX_LIGHT_PAIRED,
-    dark: FLEX_DARK_PAIRED,
+    light: APEX_LIGHT_CONTINUE,
+    dark: APEX_DARK_CONTINUE,
   },
-  // Keep
   onboardingSuccess: {
-    light: FLEX_LIGHT_ONBOARDING_SUCCESS,
-    dark: FLEX_DARK_ONBOARDING_SUCCESS,
+    light: APEX_LIGHT_ONBOARDING_SUCCESS,
+    dark: APEX_DARK_ONBOARDING_SUCCESS,
   },
 };
 
