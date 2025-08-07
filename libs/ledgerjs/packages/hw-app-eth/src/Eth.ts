@@ -291,20 +291,24 @@ export default class Eth {
     resolutionConfig: ResolutionConfig,
     throwOnError = false,
   ): Promise<{ r: string; s: string; v: string }> {
-    const resolution = await ledgerService
-      .resolveTransaction(rawTxHex, this.loadConfig, resolutionConfig)
-      .catch(e => {
-        console.warn(
-          "an error occurred in resolveTransaction => fallback to blind signing: " + String(e),
-        );
+    try {
+      const resolution = await ledgerService.resolveTransaction(
+        rawTxHex,
+        this.loadConfig,
+        resolutionConfig,
+      );
 
-        if (throwOnError) {
-          throw e;
-        }
-        return null;
-      });
+      return this.signTransaction(path, rawTxHex, resolution);
+    } catch (e) {
+      if (throwOnError) {
+        throw e;
+      }
 
-    return this.signTransaction(path, rawTxHex, resolution);
+      console.warn(
+        "an error occurred in resolveTransaction => fallback to blind signing: " + String(e),
+      );
+      return this.signTransaction(path, rawTxHex, null);
+    }
   }
 
   /**
