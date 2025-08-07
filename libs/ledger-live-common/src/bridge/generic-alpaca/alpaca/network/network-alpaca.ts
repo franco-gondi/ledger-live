@@ -8,6 +8,7 @@ import type {
   TransactionIntent,
   TransactionValidation,
   Api,
+  AssetInfo,
   Cursor,
   Page,
   Stake,

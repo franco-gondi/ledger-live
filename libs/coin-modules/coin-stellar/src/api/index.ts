@@ -53,6 +53,23 @@ export function createApi(config: StellarConfig): Api<StellarMemo> {
     getRewards(_address: string, _cursor?: Cursor): Promise<Page<Reward>> {
       throw new Error("getRewards is not supported");
     },
+    validateIntent,
+    getSequence: async (address: string) => {
+      const sequence = await fetchSequence(address);
+      // NOTE: might not do plus one here, or if we do, rename to getNextValidSequence
+      return sequence.plus(1).toNumber();
+    },
+    getChainSpecificRules: () => ({
+      getAccountShape: (address: string) => {
+        // NOTE: https://github.com/LedgerHQ/ledger-live/pull/2058
+        if (address === STELLAR_BURN_ADDRESS) {
+          throw new StellarBurnAddressError();
+        }
+      },
+      getTransactionStatus: {
+        throwIfPendingOperation: true,
+      },
+    }),
   };
 }
 

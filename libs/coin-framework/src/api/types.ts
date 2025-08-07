@@ -327,8 +327,14 @@ export type FeeEstimation = {
 //       for now start is used as a minHeight from which we want to fetch ALL operations
 //       limit is unused for now
 //       see design document at https://ledgerhq.atlassian.net/wiki/spaces/BE/pages/5446205788/coin-modules+lama-adapter+APIs+refinements
-export type Pagination = { minHeight: number };
-
+// Future-proof pagination type as suggested in the comment
+export type Pagination = {
+  minHeight: number;
+  lastPagingToken?: string;
+  pagingToken?: string;
+  limit?: number;
+};
+// NOTE: future proof export type Pagination = Record<string, unknown>;
 /** A pagination cursor. */
 export type Cursor = string;
 
@@ -403,10 +409,19 @@ export type AlpacaApi<MemoType extends Memo = MemoNotSupported> = {
   getRewards: (address: string, cursor?: Cursor) => Promise<Page<Reward>>;
 };
 
-export type BridgeApi = {
-  validateIntent: (account: Account, transaction: Transaction) => Promise<TransactionValidation>;
-  // TODO: make it available on alpacaApi
-  getAccountInfo: (address: string) => Promise<AccountInfo>;
+export type ChainSpecificRules = {
+  getAccountShape: (address: string) => any;
+  getTransactionStatus: {
+    throwIfPendingOperation?: boolean;
+  };
+};
+
+export type BridgeApi<MemoType extends Memo = MemoNotSupported> = {
+  validateIntent: (
+    transactionIntent: TransactionIntent<MemoType>,
+  ) => Promise<TransactionValidation>;
+  getSequence: (address: string) => Promise<number>;
+  getChainSpecificRules?: () => ChainSpecificRules;
 };
 
 export type Api<MemoType extends Memo = MemoNotSupported> = AlpacaApi<MemoType> &
